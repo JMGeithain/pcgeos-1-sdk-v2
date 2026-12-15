@@ -55,10 +55,50 @@ Das unveränderte Beispiel verwendet:
 | `name` | Kleiner permanenter Basisname, ein bis acht zulässige ASCII-Zeichen |
 | `kind` / `backend` | Anwendungsweg mit dem ausdrücklich gewählten `ensemble12`-Adapter |
 | `cpu` | Hier fest `8086`; die Quelldirektive begrenzt den eigenen Maschinencode |
-| `long_name` | Sichtbarer Name; der aktuelle einfache Objektgenerator akzeptiert ASCII |
+| `long_name` | Sichtbarer Name; deutsche Umlaute werden in GEOS-Bytes gewandelt (siehe unten) |
 | `token` | Vier ASCII-Zeichen; für eigene veröffentlichte Projekte eine geeignete eigene Kennung wählen |
 | `sources` | Genau ein NASM-Haupteinstieg; lokale Include-Dateien sind möglich |
-| `view` | Ausgangsmaße; noch keine dynamische Layout- oder Skalierungsfunktion |
+| `view` | Ausgangsmaße, optional `max_width`/`max_height` als Maximalgröße |
+
+### Icon, Fenstergröße und Umlaute
+
+Drei optionale Felder, die die GeoWorks-1-Anwendungen Uhr, Squad
+Brücke, Kronenreich, GeoWecker und GeoBibel nutzen:
+
+```json
+"view": {"width": 640, "height": 350, "max_width": 2048, "max_height": 1536},
+"icon": {"art": "icon.txt"},
+"window_hint": [7, 2]
+```
+
+- `view.max_width` / `view.max_height` (64 bis 32767) landen in den
+  Maximalgrößen-Feldern der GenView (Offsets `0x36`/`0x38`); ohne sie
+  gilt die Startgröße als Maximum und das Fenster lässt sich nicht
+  über sie hinaus vergrößern. Wie der Inhalt beim Maximieren
+  mitwächst, steht in [ui-and-graphics.md](ui-and-graphics.md).
+- `window_hint` ist die Datenliste zum Fenster-Hint `0x4041` am
+  GenPrimary, z. B. `[7, 2]` für ein Fenster, das passend zum Inhalt
+  startet (wie Schnecke und Rechner). Jeder Wert ist ein Wort
+  (0 bis 65535).
+- `icon.art` zeigt auf ein Textraster im Projektordner (2 bis 64
+  Zeilen und Spalten, alle Zeilen gleich lang). `.` ist transparent,
+  die Buchstaben sind EGA-Farbnummern: `k`0 `b`1 `d`2 `c`3 `R`4 `m`5
+  `o`6 `l`7 `g`8 `B`9 `G`10 `C`11 `r`12 `M`13 `y`14 `w`15. Der
+  Builder erzeugt daraus sechs Moniker-Varianten (Farbe/Mono in
+  64 × 40 und 48 × 30, Mono 64 × 18 und 48 × 14), jede als eigene
+  Objektressource, und eine Moniker-Liste am GenApplication-Objekt
+  (Text zuerst, dann die Icons). Ohne `icon` bleibt es beim reinen
+  Text-Moniker.
+- `long_name` darf deutsche Umlaute enthalten (Ä Ö Ü ä ö ü ß). Sie
+  werden in GEOS-Zeichensatz-Bytes gewandelt (ä=`8Ah`, ö=`9Ah`,
+  ü=`9Fh`, Ä=`80h`, Ö=`85h`, Ü=`86h`, ß=`A7h`), damit Fenstertitel,
+  Anwendungs-Moniker und Geode-Langname z. B. „Squad Brücke“ richtig
+  zeigen. `project.json` selbst bleibt UTF-8.
+
+Geprüft durch `tests/native_format/icons_window.t` (19 Prüfungen:
+Raster, Varianten, Icon-Block, Geometrie, Fenster-Hint, Umlaut-Byte,
+Moniker-Liste und Ablehnung ungültiger Werte) und im Laufzeitbetrieb
+durch die oben genannten Anwendungen in GeoWorks 1.28.
 
 Das Feld `native_runtime_tested` ist kein Schalter, mit dem sich eine Freigabe erzeugen lässt. Ein tatsächlicher Test benötigt seinen eigenen Bericht mit Binärhash und Zielkonfiguration. Die Quellmanifest-Angabe allein darf kein ungetestetes Ergebnis umbenennen.
 

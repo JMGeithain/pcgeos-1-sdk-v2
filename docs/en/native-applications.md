@@ -92,6 +92,46 @@ The human-readable title and the four-byte token are separate fields. Choose
 distinct local test identities for different programs. The examples' token and
 manufacturer values are not production registrations.
 
+### Icon, window size and umlauts
+
+Three optional fields used by the GeoWorks 1 applications Clock,
+Squad Brücke, Kronenreich, GeoWecker and GeoBibel:
+
+```json
+"view": {"width": 640, "height": 350, "max_width": 2048, "max_height": 1536},
+"icon": {"art": "icon.txt"},
+"window_hint": [7, 2]
+```
+
+- `view.max_width` / `view.max_height` (64 to 32767) go into the
+  GenView maximum-size fields (offsets `0x36`/`0x38`); without them
+  the startup size is also the maximum and the window cannot grow
+  beyond it. How the content grows along when maximizing is covered
+  in [ui-and-graphics.md](ui-and-graphics.md).
+- `window_hint` is the data list for window hint `0x4041` on the
+  GenPrimary, e.g. `[7, 2]` for a window that starts fitted to its
+  content (as in Snake and Calculator). Each value is a word
+  (0 to 65535).
+- `icon.art` points to a text grid in the project folder (2 to 64
+  rows and columns, all rows the same length). `.` is transparent;
+  the letters are EGA colour numbers: `k`0 `b`1 `d`2 `c`3 `R`4 `m`5
+  `o`6 `l`7 `g`8 `B`9 `G`10 `C`11 `r`12 `M`13 `y`14 `w`15. The
+  builder turns it into six moniker variants (colour/mono at 64x40
+  and 48x30, mono at 64x18 and 48x14), each in its own object
+  resource, plus a moniker list on the GenApplication object (text
+  first, then the icons). Without `icon` the plain text moniker is
+  kept.
+- `long_name` may contain German umlauts (Ä Ö Ü ä ö ü ß). They are
+  converted to GEOS character-set bytes (ä=`8Ah`, ö=`9Ah`, ü=`9Fh`,
+  Ä=`80h`, Ö=`85h`, Ü=`86h`, ß=`A7h`) so the window title,
+  application moniker and geode long name show e.g. "Squad Brücke"
+  correctly. `project.json` itself stays UTF-8.
+
+Covered by `tests/native_format/icons_window.t` (19 checks: grid,
+variants, icon block, geometry, window hint, umlaut byte, moniker
+list and rejection of invalid values) and at runtime by the
+applications named above in GeoWorks 1.28.
+
 The backend accepts one NASM source with local includes. It builds a process,
 one generic application, one primary and one view. It is deliberately not a
 complete generic UI language or arbitrary GOC project recipe. Copying a 2.x

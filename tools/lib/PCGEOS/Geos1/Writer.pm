@@ -6,10 +6,11 @@ use PCGEOS::Geos1::Format qw(from_bytes HEADER_SIZE MAGIC_1);
 our @EXPORT_OK=qw(build_geode);
 sub _u16 {my ($v,$label)=@_; die "$label must be a 16-bit unsigned integer\n" if !defined($v)||ref($v)||$v!~/\A\d+\z/||$v>65535; return 0+$v}
 sub _ascii {my ($v,$max,$label)=@_; die "$label must contain 1..$max printable ASCII bytes\n" if !defined($v)||ref($v)||!length($v)||length($v)>$max||$v=~/[^\x20-\x7e]/; return $v}
+sub _geos_long {my ($v)=@_; die "Long name must contain 1..35 printable GEOS bytes\n" if !defined($v)||ref($v)||!length($v)||length($v)>35||$v=~/[^\x20-\xff]/; return $v}
 sub _numbers {my ($v,$n,$label)=@_; die "$label requires $n integers\n" unless ref($v) eq 'ARRAY' && @$v==$n; return [map {_u16($_,$label)} @$v]}
 sub _put {my ($ref,$at,$fmt,@vals)=@_; my $bytes=pack($fmt,@vals); substr($$ref,$at,length($bytes))=$bytes}
 sub build_geode {
-    my %v=@_; my $name=_ascii($v{name},8,'Permanent name'); my $ext=_ascii($v{extension},4,'Extension'); my $long=_ascii($v{long_name},35,'Long name'); my $token=$v{token};
+    my %v=@_; my $name=_ascii($v{name},8,'Permanent name'); my $ext=_ascii($v{extension},4,'Extension'); my $long=_geos_long($v{long_name}); my $token=$v{token};
     die "Token must be exactly four bytes with nonzero first byte\n" if !defined($token)||ref($token)||length($token)!=4||ord(substr($token,0,1))==0||$token=~/[^\x00-\xff]/;
     my $attr=_u16($v{attributes}//0x9600,'Attributes'); my $man=_u16($v{manufacturer}//0,'Manufacturer'); my $ft=$v{file_type}//1;
     die "Fresh writer supports applications and libraries, not drivers\n" unless $ft==1||$ft==2;
