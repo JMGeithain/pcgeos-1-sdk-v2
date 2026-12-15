@@ -69,3 +69,58 @@ Test ordinary indexed graphics and optional higher-color behavior separately. Ke
 - Repeat under the intended fonts, languages, specific UI and drivers.
 - Sample framebuffer colors when making an exact-color claim.
 - Record redraw completion before judging a screenshot; queued application work can finish after the input event.
+
+## Maximizing the window and growing the content (VisContent)
+
+Measured on 15 December 2026 with Net 1.4 (GeoWorks 1.28, Basebox,
+800x600, 16 colours) by comparing the object chunks of Uki, Tetris,
+Solitaire, Bounce and GeoWrite. A VisContent game whose GenView is
+configured like Bounce (attributes `0x8000`, fixed preferred size) keeps
+its startup size at the top left when maximized; the rest of the window
+stays grey. The following combination makes the view grow:
+
+| Object | Field/hint | Value |
+|---|---|---|
+| GenView | hints chunk | `0x4014, 4, 0x4015, 4` (expand width/height, as in Uki/GeoWrite) |
+| GenView | offset `0x2A` | `7` (Uki; Bounce/Net 1.3: `15`) |
+| GenView | offset `0x2E` (attributes) | `0x8800` (Uki) |
+| GenView | offset `0x30` | `0x0202` (Uki/Solitaire) |
+| GenView | offset `0x32`/`0x34` (preferred size) | `0x8000`/`0x8000` = expand |
+| GenView | offset `0x36`/`0x38` (maximum size) | e.g. `2048`/`1536` |
+| GenView | offset `0x3A`/`0x3C` (increments) | `170`/`170` (Uki) |
+| GenPrimary | hints | `0x4014`, `0x4015`, `0x4037`, `0x402C` (size 4 each) and window hint `0x4041` |
+
+For the `0x4041` data, `0x0007, 0, 0, 0, 0x8266, 0x8266` (total size
+16, as in the clock programs) worked well: the startup window is a
+little smaller than the former fixed size, and maximizing fills the
+screen. Tetris uses `0x003F, 2, 0x80CC, 0x8033` (size 12); it also
+maximizes but starts smaller.
+
+Drawing must read the actual view size, otherwise it keeps filling
+only the old area: `GrGetWinBounds` (kernel call 440) returns
+`AX,BX,CX,DX`; width is `CX-AX+1`, height is `DX-BX+1`. Check
+plausibility (e.g. 300-2048 by 240-1536) and fall back to the startup
+size otherwise. Recompute the layout (origin, cell size, side panel)
+on every paint and use the same values for mouse mapping, or clicks
+will hit the wrong tiles when maximized.
+
+What is not enough (each tested separately in GeoWorks 1.28):
+
+- Enlarging only the maximum size `0x36`/`0x38`: the view stays fixed.
+- Only the expand hints `0x4014`/`0x4015` on the view: stays fixed.
+- Only attributes `0x8800` without the other Uki fields: system error
+  ("bad handle passed to sys...") on maximize.
+- Attributes `0x8800` with a fixed preferred size (524x338) instead of
+  `0x8000`: the program vanishes on maximize and the system hangs.
+- Window hint `0x4041` with `7, 2` (fitted startup size, as in Snake/
+  Calculator): the window starts exactly fitted, the view does not grow.
+- `0x4041` with `0x003F, 4, 0x8000, 0x8000, 0x8000, 0x8000` (Uki/
+  Solitaire): the window starts large (about 620x520 at 800x600) but
+  can neither be maximized nor dragged larger.
+
+Dragging the window edge was not shown to work with the combination
+above; maximize/restore works. For runtime tests, Basebox
+(`bluewaysw/pcgeos-basebox`, the DOSBox-Staging variant for PC/GEOS)
+works with the same configuration as DOSBox (`machine=svga_s3`, mount
+drive C:, start `GEOS`); the Linux binary is in the release ZIP under
+`ENSEMBLE/BASEBOX/BLD301/binl64/basebox`.
